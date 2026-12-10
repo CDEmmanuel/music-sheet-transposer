@@ -2,12 +2,14 @@
 
 from pathlib import Path
 import logging
+import time
 import os
 import signal
 import subprocess
 import re
 
 from app.core.config import Settings
+from app.music.recognition import progress
 from app.music.recognition.errors import RecognitionError
 from app.music.recognition.mxl import read_mxl
 from app.music.recognition.profiles import ProfileOptions, resolve_profile
@@ -54,6 +56,32 @@ class AudiverisProvider:
             )
         return directory.resolve()
 
+    def _wait(self, process, output_directory: Path) -> int:
+        """Wait for Audiveris, reporting progress from its step log."""
+        if not progress.active():
+            return process.wait(timeout=self.config.recognition_timeout_seconds)
+        deadline = time.monotonic() + self.config.recognition_timeout_seconds
+        steps = progress.AUDIVERIS_STEPS
+        while True:
+            try:
+                return process.wait(timeout=min(1.0, max(0.01, deadline - time.monotonic())))
+            except subprocess.TimeoutExpired:
+                if time.monotonic() >= deadline:
+                    raise
+            try:
+                seen = -1
+                for log in output_directory.glob("*.log"):
+                    with log.open("rb") as handle:
+                        handle.seek(max(0, log.stat().st_size - 65536))
+                        for line in handle.read().decode("utf-8", "replace").splitlines():
+                            step = line.rsplit("| ", 1)[-1].strip()
+                            if "StepMonitoring" in line and step in steps:
+                                seen = max(seen, steps.index(step))
+                if seen >= 0:
+                    progress.report(5 + 85 * (seen + 1) // len(steps), f"Step {seen + 1}/{len(steps)}: {steps[seen]}", seen)
+            except OSError:
+                pass
+
     def build_command(self, source: Path, output_directory: Path, options: ProfileOptions) -> list[str]:
         command = [
             self.config.audiveris_executable, "-batch", "-transcribe", "-export", "-save",
@@ -87,7 +115,7 @@ class AudiverisProvider:
                 "Recognition is unavailable. Configure an installed Audiveris executable.", 503
             ) from error
         try:
-            code = process.wait(timeout=self.config.recognition_timeout_seconds)
+            code = self._wait(process, output_directory)
         except subprocess.TimeoutExpired as error:
             # Terminate the launcher and JVM together before cleaning their workspace.
             try:
@@ -96,6 +124,7 @@ class AudiverisProvider:
                 pass
             process.wait()
             raise RecognitionError("Recognition timed out. Try fewer pages or a clearer scan.", 504) from error
+        progress.report(92, "Reading and validating the score", len(progress.AUDIVERIS_STEPS))
         warnings = self._log_diagnostics(output_directory, source.parent / "runtime")
         if code != 0:
             self._log_failure(f"Audiveris exited with code {code}", source.parent, output_directory)
