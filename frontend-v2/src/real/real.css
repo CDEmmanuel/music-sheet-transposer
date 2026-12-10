@@ -120,3 +120,4 @@
 .recognition-ring .ring-step{font-size:11px;fill:#63758a}
 @media (max-width:1100px){.stepper li{min-width:56px}}
 @keyframes ring-spin{to{transform:rotate(360deg)}}
+.recognize-screen{padding:24px 20px;max-width:720px;margin:0 auto}
