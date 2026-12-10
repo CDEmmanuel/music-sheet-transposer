@@ -1,0 +1,15 @@
+when:
+  event: push
+  branch: master
+
+depends_on: [ci]
+
+steps:
+  - name: coolify-deploy
+    image: python:3.12-slim-bookworm
+    environment:
+      COOLIFY_API_URL: { from_secret: COOLIFY_API_URL }
+      COOLIFY_API_TOKEN: { from_secret: COOLIFY_API_TOKEN }
+      COOLIFY_RESOURCE_UUID: { from_secret: COOLIFY_RESOURCE_UUID }
+    commands:
+      - python3 ci/coolify_deploy.py
