@@ -5,8 +5,6 @@ when:
   event: push
   branch: master
 
-depends_on: [ci]
-
 steps:
   - name: coolify-deploy
     image: python:3.12-slim-bookworm
