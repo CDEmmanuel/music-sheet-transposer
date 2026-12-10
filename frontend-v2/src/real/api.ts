@@ -170,7 +170,8 @@ export type RecognitionDraft = {
 const artifactBlob = (encoded: string) => new Blob([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))], {type:'application/octet-stream'});
 // Adopt the baseline and evidence exactly once. Reimporting recovered XML with the
 // same evidence would apply recovery twice and lose review provenance/history.
-export async function recognizeSource(file: File, profile = 'VOCAL_SONG', onProgress: (percent: number, step: string) => void = () => {}, pollMs = 1000): Promise<{review: Review; recognition: RecognitionDraft}> {
+export type RecognitionProgress = {percent: number; step: string; index: number; steps: string[]};
+export async function recognizeSource(file: File, profile = 'VOCAL_SONG', onProgress: (p: RecognitionProgress) => void = () => {}, pollMs = 1000): Promise<{review: Review; recognition: RecognitionDraft}> {
     const request = new FormData();
     request.append('file', file);
     request.append('profile', profile);
@@ -182,7 +183,7 @@ export async function recognizeSource(file: File, profile = 'VOCAL_SONG', onProg
         try { job = await (await checked(await fetch(`/api/v1/recognize/jobs/${id}`))).json(); }
         catch (error) { if (++failures > 5) throw error; continue; }
         if (job.status === 'error') throw Error(job.error.detail);
-        onProgress(job.percent, job.step);
+        onProgress({percent: job.percent, step: job.step, index: job.step_index, steps: job.steps});
         if (job.status === 'done') recognition = job.result;
     }
     const form = new FormData();

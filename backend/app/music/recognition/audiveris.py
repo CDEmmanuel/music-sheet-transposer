@@ -78,7 +78,7 @@ class AudiverisProvider:
                             if "StepMonitoring" in line and step in steps:
                                 seen = max(seen, steps.index(step))
                 if seen >= 0:
-                    progress.report(5 + 85 * (seen + 1) // len(steps), f"Step {seen + 1}/{len(steps)}: {steps[seen]}")
+                    progress.report(5 + 85 * (seen + 1) // len(steps), f"Step {seen + 1}/{len(steps)}: {steps[seen]}", seen)
             except OSError:
                 pass
 
@@ -124,7 +124,7 @@ class AudiverisProvider:
                 pass
             process.wait()
             raise RecognitionError("Recognition timed out. Try fewer pages or a clearer scan.", 504) from error
-        progress.report(92, "Reading and validating the score")
+        progress.report(92, "Reading and validating the score", len(progress.AUDIVERIS_STEPS))
         warnings = self._log_diagnostics(output_directory, source.parent / "runtime")
         if code != 0:
             self._log_failure(f"Audiveris exited with code {code}", source.parent, output_directory)

@@ -19,12 +19,14 @@ _MAX_JOBS, _TTL = 8, 3600  # same bounds as review sessions; state lives in RAM 
 
 
 def _run(job: dict, service, contents, name, mime, profile, quality) -> None:
-    def update(percent: int, label: str) -> None:
+    def update(percent: int, label: str, index: int | None = None) -> None:
         job["percent"], job["step"] = max(job["percent"], percent), label
+        if index is not None:
+            job["step_index"] = max(job["step_index"], index)
     progress.set_reporter(update)
     try:
         job["result"] = service.recognize_result(contents, name, mime, profile, quality).response_payload()
-        job.update(status="done", percent=100, step="Done")
+        job.update(status="done", percent=100, step="Done", step_index=len(progress.AUDIVERIS_STEPS))
     except RecognitionError as error:
         if error.status_code >= 500:
             logger.error("recognize job failed: status=%s file=%r detail=%s", error.status_code, name, error)
@@ -59,7 +61,7 @@ async def start_job(
             del _jobs[key]
         if len(_jobs) >= _MAX_JOBS:
             raise HTTPException(503, "Recognition is busy. Try again shortly.")
-        job = {"id": uuid.uuid4().hex, "status": "running", "percent": 1, "step": "Preparing image"}
+        job = {"id": uuid.uuid4().hex, "status": "running", "percent": 1, "step": "Preparing image", "step_index": -1}
         _jobs[job["id"]] = job
     threading.Thread(target=_run, daemon=True, args=(
         job, service, bytes(contents), file.filename or "", file.content_type, profile, input_quality)).start()
@@ -71,4 +73,6 @@ def job_status(job_id: str) -> dict:
     job = _jobs.get(job_id)
     if job is None:
         raise HTTPException(404, "Unknown or expired recognition job.")
-    return {k: job[k] for k in ("id", "status", "percent", "step", "result", "error") if k in job}
+    # step_index: 0-based current step, -1 before the first step, len(steps) when all are done.
+    return {"steps": list(progress.AUDIVERIS_STEPS),
+            **{k: job[k] for k in ("id", "status", "percent", "step", "step_index", "result", "error") if k in job}}

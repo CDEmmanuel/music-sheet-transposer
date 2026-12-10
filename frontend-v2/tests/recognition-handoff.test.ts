@@ -6,11 +6,11 @@ it('hands baseline, immutable original and both evidence artifacts to one review
  const baseline=btoa('<baseline/>'), recovered=btoa('<recovered/>');
  const job=(o:object)=>new Response(JSON.stringify(o));
  const draft={musicxml_base64:recovered,baseline_musicxml_base64:baseline,provider:'audiveris',profile:'SATB',warnings:[],omr_artifact:{data_base64:btoa('evidence')},semantic_evidence_artifact:{data_base64:btoa('analysis')}};
- const fetcher=vi.fn().mockResolvedValueOnce(job({id:'j1'})).mockResolvedValueOnce(job({status:'running',percent:40,step:'Step 8/20: TEXTS'})).mockResolvedValueOnce(job({status:'done',percent:100,step:'Done',result:draft})).mockResolvedValueOnce(new Response(JSON.stringify({id:'r1',revision:0,musicxml_base64:recovered})));
+ const fetcher=vi.fn().mockResolvedValueOnce(job({id:'j1'})).mockResolvedValueOnce(job({status:'running',percent:40,step:'Step 8/20: LEDGERS',step_index:7,steps:['A','B']})).mockResolvedValueOnce(job({status:'done',percent:100,step:'Done',step_index:2,steps:['A','B'],result:draft})).mockResolvedValueOnce(new Response(JSON.stringify({id:'r1',revision:0,musicxml_base64:recovered})));
  vi.stubGlobal('fetch',fetcher);
- const seen:[number,string][]=[];
- const result=await recognizeSource(original,'SATB',(p,t)=>seen.push([p,t]),1);
- expect(seen).toEqual([[40,'Step 8/20: TEXTS'],[100,'Done']]);
+ const seen:unknown[]=[];
+ const result=await recognizeSource(original,'SATB',p=>seen.push(p),1);
+ expect(seen).toEqual([{percent:40,step:'Step 8/20: LEDGERS',index:7,steps:['A','B']},{percent:100,step:'Done',index:2,steps:['A','B']}]);
  expect(fetcher).toHaveBeenCalledTimes(4);
  expect(fetcher.mock.calls[0][0]).toBe('/api/v1/recognize/jobs');
  expect(fetcher.mock.calls[1][0]).toBe('/api/v1/recognize/jobs/j1');

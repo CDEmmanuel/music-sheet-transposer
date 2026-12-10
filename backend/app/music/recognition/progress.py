@@ -14,10 +14,10 @@ def set_reporter(callback) -> None:
     _state.callback = callback
 
 
-def report(percent: int, label: str) -> None:
+def report(percent: int, label: str, index: int | None = None) -> None:
     callback = getattr(_state, "callback", None)
     if callback:
-        callback(percent, label)
+        callback(percent, label, index)
 
 
 def active() -> bool:

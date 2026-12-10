@@ -17,7 +17,7 @@ class FakeService:
         self.fail = fail
 
     def recognize_result(self, contents, name, mime, profile, quality):
-        progress.report(40, "Step 8/20: TEXTS")
+        progress.report(40, "Step 8/20: TEXTS", 7)
         if self.fail:
             raise RecognitionError("Recognition failed.", 502)
 
@@ -46,6 +46,8 @@ def test_job_reports_progress_and_result():
             data = _poll(client, job.json()["id"])
             assert data["status"] == status
             assert data["percent"] == (100 if status == "done" else 40)
+            assert data["step_index"] == (20 if status == "done" else 7)
+            assert len(data["steps"]) == 20 and data["steps"][7] == "LEDGERS"
             assert (data["result"] if not fail else data["error"]["status_code"]) in ({"musicxml_base64": "eA=="}, 502)
         finally:
             app.dependency_overrides.clear()
