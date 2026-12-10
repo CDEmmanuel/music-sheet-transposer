@@ -170,12 +170,21 @@ export type RecognitionDraft = {
 const artifactBlob = (encoded: string) => new Blob([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))], {type:'application/octet-stream'});
 // Adopt the baseline and evidence exactly once. Reimporting recovered XML with the
 // same evidence would apply recovery twice and lose review provenance/history.
-export async function recognizeSource(file: File, profile = 'VOCAL_SONG'): Promise<{review: Review; recognition: RecognitionDraft}> {
+export async function recognizeSource(file: File, profile = 'VOCAL_SONG', onProgress: (percent: number, step: string) => void = () => {}, pollMs = 1000): Promise<{review: Review; recognition: RecognitionDraft}> {
     const request = new FormData();
     request.append('file', file);
     request.append('profile', profile);
-    request.append('response_format', 'json');
-    const recognition: RecognitionDraft = await (await checked(await fetch('/api/v1/recognize', {method:'POST',body:request}))).json();
+    const {id} = await (await checked(await fetch('/api/v1/recognize/jobs', {method:'POST',body:request}))).json();
+    let recognition: RecognitionDraft | undefined;
+    for (let failures = 0; !recognition;) {
+        await new Promise(r => setTimeout(r, pollMs));
+        let job;
+        try { job = await (await checked(await fetch(`/api/v1/recognize/jobs/${id}`))).json(); }
+        catch (error) { if (++failures > 5) throw error; continue; }
+        if (job.status === 'error') throw Error(job.error.detail);
+        onProgress(job.percent, job.step);
+        if (job.status === 'done') recognition = job.result;
+    }
     const form = new FormData();
     const baseline = recognition.baseline_musicxml_base64 ?? recognition.musicxml_base64;
     form.append('musicxml', new Blob([Uint8Array.from(atob(baseline), c => c.charCodeAt(0))], {type:'application/vnd.recordare.musicxml+xml'}), 'recognized.musicxml');
