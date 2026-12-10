@@ -1,0 +1,13 @@
+.git
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+docs
+pilot-release
+local-user-artifacts
+backend/tests
+backend/smt_worker
+frontend-v2/tests
+*.md
+!backend/requirements.txt

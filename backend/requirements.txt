@@ -5,4 +5,4 @@ httpx
 pydantic-settings
 python-multipart
 pypdf>=6,<7
-Pillow>=12,<13
+Pillow>=13,<14
