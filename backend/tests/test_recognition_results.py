@@ -237,3 +237,15 @@ def test_artifact_limits_and_safe_cleanup(monkeypatch, tmp_path, artifact):
         assert any(issue.code.startswith('omr_artifact_') for issue in result.warnings)
     assert external.read_bytes() == artifact_bytes
     assert all(not path.exists() for path in workspaces)
+
+
+def test_small_image_is_upscaled_for_omr(tmp_path):
+    from io import BytesIO
+    from PIL import Image
+    from app.core.config import settings
+    from app.music.recognition.service import MusicRecognitionService
+    stream = BytesIO()
+    Image.new("RGB", (900, 1200), "white").save(stream, format="PNG")
+    service = MusicRecognitionService(object(), settings)
+    with Image.open(service._prepare_image(stream.getvalue(), "PNG", tmp_path)) as image:
+        assert image.size == (1800, 2400)

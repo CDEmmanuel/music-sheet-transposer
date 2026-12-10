@@ -201,7 +201,11 @@ class MusicRecognitionService:
                     background = Image.new("RGBA", rgba.size, "white")
                     background.alpha_composite(rgba)
                     source = workspace / "input.png"
-                    background.convert("RGB").save(source)
+                    rgb = background.convert("RGB")
+                    # Audiveris needs ~300 DPI (staff interline >= ~15 px); small screenshots fail with "Sheet ignored".
+                    if max(rgb.size) < 2000 and rgb.width * rgb.height * 4 <= self.config.recognition_max_image_pixels:
+                        rgb = rgb.resize((rgb.width * 2, rgb.height * 2), Image.LANCZOS)
+                    rgb.save(source, dpi=(300, 300))
                     return source
         except RecognitionError:
             raise
