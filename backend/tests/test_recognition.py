@@ -174,7 +174,7 @@ def test_image_normalization_honors_exif_rotation(tmp_path):
     service = MusicRecognitionService(Provider(), Settings())
     source = service._prepare_image(contents.getvalue(), 'JPEG', tmp_path)
     with Image.open(source) as normalized:
-        assert normalized.size == (10, 20)
+        assert normalized.size == (20, 40)  # rotated to 10x20, then upscaled 2x for OMR
 
 
 def test_zero_page_pdf_is_rejected(setup):

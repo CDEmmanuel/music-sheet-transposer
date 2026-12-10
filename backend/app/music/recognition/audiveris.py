@@ -239,6 +239,11 @@ class AudiverisProvider:
             if remaining == 0:
                 break
         lowered = log.lower()
+        if "too low interline" in lowered:
+            raise RecognitionError(
+                "The image resolution is too low to read the staves. Use a scan of at least 300 DPI.", 422,
+                (RecognitionIssue("low_resolution", "Staff interline is too small for recognition.", "error"),),
+            )
         if any(value in lowered for value in (
             "no language is available", "could not initialize tessbaseapi", "tesseract data could not be found",
             "error in loading local ocr languages", "error opening data file", "failed loading language",
