@@ -1,3 +1,6 @@
+labels:
+  runner: shared
+
 when:
   - event: [pull_request, manual]
   - event: push
