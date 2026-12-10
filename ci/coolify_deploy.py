@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy this app on Coolify and wait until the deployment of CI_COMMIT_SHA finishes and the app answers."""
+"""Deploy this app on Coolify and wait until the deployment of CI_COMMIT_SHA finishes and the app is healthy."""
 import json, os, sys, time, urllib.request
 
 E = os.environ
@@ -34,14 +34,12 @@ def main():
         sys.exit("Deployment timed out.")
     if d.get("commit", "").lower() != SHA:
         sys.exit("Deployed commit does not match CI_COMMIT_SHA.")
-    url = call(f"/applications/{APP}")["fqdn"].split(",")[0].rstrip("/") + "/api/v1/health"
+    # The public URL sits behind auth/WAF; rely on the container healthcheck reported by Coolify.
     while time.time() < DEADLINE:
-        try:
-            if json.load(urllib.request.urlopen(url, timeout=10)).get("status") == "ok":
-                return print("Deployed", SHA[:12], "and health is ok.")
-        except Exception:
-            time.sleep(10)
-    sys.exit("Health check timed out.")
+        if call(f"/applications/{APP}")["status"] == "running:healthy":
+            return print("Deployed", SHA[:12], "and the app is running:healthy.")
+        time.sleep(10)
+    sys.exit("App did not become healthy.")
 
 
 if __name__ == "__main__":
