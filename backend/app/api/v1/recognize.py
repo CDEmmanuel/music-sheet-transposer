@@ -1,3 +1,4 @@
+import logging
 from dataclasses import asdict
 from typing import Literal
 
@@ -11,6 +12,7 @@ from app.music.recognition.service import MusicRecognitionService, RecognitionEr
 from app.music.recognition.profiles import InputQuality, RecognitionProfile
 
 
+logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
 _service = MusicRecognitionService(create_provider(settings), settings)
 
@@ -38,6 +40,10 @@ async def recognize(
             profile, input_quality,
         )
     except RecognitionError as error:
+        if error.status_code >= 500:
+            logger.error("recognize failed: status=%s file=%r type=%s size=%s detail=%s diagnostics=%s",
+                         error.status_code, file.filename, file.content_type, len(contents), error,
+                         [asdict(issue) for issue in error.diagnostics])
         return JSONResponse(
             status_code=error.status_code,
             content={"detail": str(error), "diagnostics": [asdict(issue) for issue in error.diagnostics]},
